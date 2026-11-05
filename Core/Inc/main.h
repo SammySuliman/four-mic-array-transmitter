@@ -59,8 +59,6 @@ void Error_Handler(void);
 /* Private defines -----------------------------------------------------------*/
 #define LINK_READY_Pin GPIO_PIN_0
 #define LINK_READY_GPIO_Port GPIOA
-#define USER_LED_Pin GPIO_PIN_14
-#define USER_LED_GPIO_Port GPIOB
 
 /* USER CODE BEGIN Private defines */
 

@@ -1,6 +1,7 @@
 ../Core/Src/stm32l4xx_hal_msp.c:66:6:HAL_MspInit	16	static
-../Core/Src/stm32l4xx_hal_msp.c:83:6:HAL_SPI_MspInit	24	static
-../Core/Src/stm32l4xx_hal_msp.c:100:6:HAL_DFSDM_FilterMspInit	184	static
-../Core/Src/stm32l4xx_hal_msp.c:206:6:HAL_DFSDM_ChannelMspInit	184	static
-../Core/Src/stm32l4xx_hal_msp.c:267:6:HAL_DFSDM_FilterMspDeInit	16	static
-../Core/Src/stm32l4xx_hal_msp.c:303:6:HAL_DFSDM_ChannelMspDeInit	16	static
+../Core/Src/stm32l4xx_hal_msp.c:92:6:HAL_DFSDM_FilterMspInit	184	static
+../Core/Src/stm32l4xx_hal_msp.c:189:6:HAL_DFSDM_ChannelMspInit	184	static
+../Core/Src/stm32l4xx_hal_msp.c:241:6:HAL_DFSDM_FilterMspDeInit	16	static
+../Core/Src/stm32l4xx_hal_msp.c:274:6:HAL_DFSDM_ChannelMspDeInit	16	static
+../Core/Src/stm32l4xx_hal_msp.c:304:6:HAL_SPI_MspInit	48	static
+../Core/Src/stm32l4xx_hal_msp.c:343:6:HAL_SPI_MspDeInit	16	static
