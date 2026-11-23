@@ -898,9 +898,9 @@ static void MX_DFSDM1_Init(void)
  80006a8:	4b2d      	ldr	r3, [pc, #180]	@ (8000760 <MX_DFSDM1_Init+0x174>)
  80006aa:	2200      	movs	r2, #0
  80006ac:	62da      	str	r2, [r3, #44]	@ 0x2c
-  hdfsdm1_channel1.Init.RightBitShift = 0x00;
+  hdfsdm1_channel1.Init.RightBitShift = 0x03;
  80006ae:	4b2c      	ldr	r3, [pc, #176]	@ (8000760 <MX_DFSDM1_Init+0x174>)
- 80006b0:	2200      	movs	r2, #0
+ 80006b0:	2203      	movs	r2, #3
  80006b2:	631a      	str	r2, [r3, #48]	@ 0x30
   if (HAL_DFSDM_ChannelInit(&hdfsdm1_channel1) != HAL_OK)
  80006b4:	482a      	ldr	r0, [pc, #168]	@ (8000760 <MX_DFSDM1_Init+0x174>)
