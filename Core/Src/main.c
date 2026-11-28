@@ -49,7 +49,7 @@ DMA_HandleTypeDef hdma_dfsdm1_flt1;
 SPI_HandleTypeDef hspi1;
 
 /* USER CODE BEGIN PV */
-#define MIC_DMA_SAMPLES 1024
+#define MIC_DMA_SAMPLES 512
 #define MIC_HALF_SAMPLES (MIC_DMA_SAMPLES / 2)
 #define MIC_GAIN 4
 #define SPI_TRANSACTION_TIMEOUT_MS 100U
@@ -117,8 +117,8 @@ static int16_t ClampAudio(int32_t value)
 
 static void ProcessMicHalf(uint32_t offset)
 {
-    /* Each DMA half contains 512 samples from each microphone.
-       Send it as two of the existing 256-sample stereo frames. */
+    /* Each DMA half contains 256 samples from each microphone.
+       Send it as one 256-sample stereo frame. */
     for (uint32_t chunk = 0; chunk < MIC_HALF_SAMPLES; chunk += AUDIO_FRAME_SAMPLES)
     {
         for (uint32_t i = 0; i < AUDIO_FRAME_SAMPLES; i++)
@@ -358,7 +358,7 @@ static void MX_DFSDM1_Init(void)
   hdfsdm1_channel1.Init.Awd.FilterOrder = DFSDM_CHANNEL_FASTSINC_ORDER;
   hdfsdm1_channel1.Init.Awd.Oversampling = 1;
   hdfsdm1_channel1.Init.Offset = 0;
-  hdfsdm1_channel1.Init.RightBitShift = 0x03;
+  hdfsdm1_channel1.Init.RightBitShift = 0x00;
   if (HAL_DFSDM_ChannelInit(&hdfsdm1_channel1) != HAL_OK)
   {
     Error_Handler();
