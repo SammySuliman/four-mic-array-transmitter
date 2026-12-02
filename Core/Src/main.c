@@ -60,6 +60,7 @@ static int16_t audio_frame_samples[AUDIO_FRAME_SAMPLES * AUDIO_CHANNELS];
 static volatile uint8_t mic0_half_ready[2] = {0, 0};
 static volatile uint8_t mic1_half_ready[2] = {0, 0};
 static uint16_t tx_frame_id = 0;
+static volatile uint8_t tx_frame_ready = 0;
 static uint32_t tx_success_count = 0;
 volatile uint32_t tx_spi_recoveries = 0;
 static AudioFrame_t spi_tx_frame;
@@ -77,6 +78,7 @@ static void PrepareAudioFrame_SPI(const int16_t *interleaved_stereo_samples);
 static int16_t ClampAudio(int32_t value);
 static void ProcessMicHalf(uint32_t offset);
 static void RecoverSPI1(void);
+static void UpdateReadySignal(void);
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
@@ -90,8 +92,23 @@ static void RecoverSPI1(void);
  * Board B PA5/PA6/PA7     <--> Board A PA5/PA6/PA7
  * Board B GND             --->  Board A GND
  */
+static void UpdateReadySignal(void)
+{
+    HAL_GPIO_WritePin(
+        LINK_READY_GPIO_Port,
+        LINK_READY_Pin,
+        tx_frame_ready ? GPIO_PIN_SET : GPIO_PIN_RESET
+    );
+}
+
 static void PrepareAudioFrame_SPI(const int16_t *interleaved_stereo_samples)
 {
+    /* Do not overwrite a frame that is still waiting to be consumed. */
+    if (tx_frame_ready)
+    {
+        return;
+    }
+
     spi_tx_frame.magic0 = AUDIO_FRAME_MAGIC_0;
     spi_tx_frame.magic1 = AUDIO_FRAME_MAGIC_1;
     spi_tx_frame.frame_id = tx_frame_id++;
@@ -106,6 +123,9 @@ static void PrepareAudioFrame_SPI(const int16_t *interleaved_stereo_samples)
         (uint8_t *)&spi_tx_frame,
         AUDIO_FRAME_TOTAL_BYTES - AUDIO_FRAME_CRC_BYTES
     );
+
+    tx_frame_ready = 1U;
+    UpdateReadySignal();
 }
 
 static int16_t ClampAudio(int32_t value)
@@ -135,11 +155,13 @@ static void ProcessMicHalf(uint32_t offset)
 /* Recover the slave peripheral if the master disappears mid-transaction. */
 static void RecoverSPI1(void)
 {
+    /* Keep READY low throughout SPI recovery. The unconsumed frame remains
+       available and may be retried after the peripheral is reinitialized. */
     HAL_GPIO_WritePin(LINK_READY_GPIO_Port, LINK_READY_Pin, GPIO_PIN_RESET);
     HAL_SPI_DeInit(&hspi1);
     HAL_Delay(1);
     MX_SPI1_Init();
-    HAL_GPIO_WritePin(LINK_READY_GPIO_Port, LINK_READY_Pin, GPIO_PIN_SET);
+    UpdateReadySignal();
     tx_spi_recoveries++;
 }
 
@@ -207,17 +229,40 @@ int main(void)
   {
     Error_Handler();
   }
-  /* Ensure the slave has a valid packet even before the first mic DMA half. */
-  PrepareAudioFrame_SPI(audio_frame_samples);
-  /* Tell the receiver that SPI1 is initialized and a valid frame is ready. */
-  HAL_GPIO_WritePin(LINK_READY_GPIO_Port, LINK_READY_Pin, GPIO_PIN_SET);
+  /* READY stays low until the first complete real microphone frame is ready. */
+  tx_frame_ready = 0U;
+  UpdateReadySignal();
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-    /* Receiver A is the SPI master and clocks one complete frame. */
+    /* If no frame is pending, service microphone DMA completions first. */
+    if (!tx_frame_ready)
+    {
+      if (mic0_half_ready[0] && mic1_half_ready[0])
+      {
+        mic0_half_ready[0] = 0;
+        mic1_half_ready[0] = 0;
+        ProcessMicHalf(0);
+      }
+
+      if (mic0_half_ready[1] && mic1_half_ready[1])
+      {
+        mic0_half_ready[1] = 0;
+        mic1_half_ready[1] = 0;
+        ProcessMicHalf(MIC_HALF_SAMPLES);
+      }
+    }
+
+    if (!tx_frame_ready)
+    {
+      UpdateReadySignal();
+      continue;
+    }
+
+    /* Receiver A is the SPI master and may clock only this fresh frame. */
     HAL_StatusTypeDef spi_status = HAL_SPI_TransmitReceive(
         &hspi1,
         (uint8_t *)&spi_tx_frame,
@@ -227,18 +272,24 @@ int main(void)
 
     if (spi_status == HAL_OK)
     {
+      /* This frame was consumed successfully; do not send it again. */
+      tx_frame_ready = 0U;
+      UpdateReadySignal();
+
       tx_success_count++;
       if ((tx_success_count % 16U) == 0U)
       {
-    	  HAL_GPIO_TogglePin(GPIOB, GPIO_PIN_14);
+        HAL_GPIO_TogglePin(GPIOB, GPIO_PIN_14);
       }
     }
     else
     {
-      /* A disconnected/restarted master can strand the slave in BUSY state. */
+      /* A disconnected/restarted master can strand the slave in BUSY state.
+         Recovery keeps the unconsumed frame available for a retry. */
       RecoverSPI1();
     }
 
+    /* Capture any DMA completion that occurred during the SPI transaction. */
     if (mic0_half_ready[0] && mic1_half_ready[0])
     {
       mic0_half_ready[0] = 0;
